@@ -619,11 +619,16 @@ func TestStaleDownIsDroppedOnceTheIncidentEnded(t *testing.T) {
 	m, ch := e.setup()
 	inc := e.outage(m)
 	e.fail["hook"] = []error{errors.New("webhook: timed out"), errors.New("never reached")}
+	// Hold the first attempt open so the retry cannot be scheduled before
+	// the outage ends; the millisecond retry ladder loses that race under -race.
+	release := make(chan struct{})
+	e.block = release
 	disp := e.run(time.UTC)
 	disp.Enqueue(down(m, inc))
 	e.wait("the first attempt", e.sentCount(1))
 	// The outage ends before the retry is due.
 	e.recover(m, base.Add(time.Minute))
+	close(release)
 	e.wait("the drop", func() bool {
 		return e.count(`SELECT COUNT(*) FROM notification_deliveries WHERE status = 'dropped' AND attempt = 2`) == 1
 	})
@@ -656,12 +661,16 @@ func TestChannelRemovedDuringRetries(t *testing.T) {
 	m, ch := e.setup()
 	inc := e.outage(m)
 	e.fail["hook"] = []error{errors.New("e1"), errors.New("e2"), errors.New("e3")}
+	// Hold the first attempt open until the channel is gone (see above).
+	release := make(chan struct{})
+	e.block = release
 	disp := e.run(time.UTC)
 	disp.Enqueue(down(m, inc))
 	e.wait("the first attempt", e.sentCount(1))
 	if err := store.DeleteChannel(context.Background(), e.d, ch); err != nil {
 		t.Fatal(err)
 	}
+	close(release)
 	time.Sleep(80 * time.Millisecond)
 	if n := len(e.sends()); n != 1 {
 		t.Errorf("%d sends to a deleted channel", n)
