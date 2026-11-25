@@ -2,7 +2,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 DEV_DATA := ./.dev-data
 
-.PHONY: dev generate check-generated check-templ-fmt fmt lint test test-race test-browser screenshots bench build reset-dev-db release-local
+.PHONY: dev generate check-generated check-templ-fmt fmt lint test test-race test-browser screenshots bench build reset-dev-db release-local formula
 
 dev:
 	SINJAL_DATA_DIR=$(DEV_DATA) go run ./cmd/sinjal serve
@@ -63,5 +63,20 @@ build:
 reset-dev-db:
 	rm -rf $(DEV_DATA)
 
+# Snapshot build of every release target into dist/ (docs/17, docs/27),
+# with an SBOM per archive and the Homebrew formula. Needs goreleaser and
+# syft; never publishes. The real release is .github/workflows/release.yml.
 release-local:
-	@echo "release-local is not implemented until M11" >&2; exit 1
+	@command -v goreleaser >/dev/null || { echo "goreleaser not found: https://goreleaser.com/install/"; exit 1; }
+	@command -v syft >/dev/null || { echo "syft not found (makes the SBOMs): https://github.com/anchore/syft#installation"; exit 1; }
+	goreleaser check
+	goreleaser release --snapshot --clean --skip=publish
+	go run ./tools/genformula -dist dist
+
+# Renders dist/sinjal.rb for a published release from its checksums.txt
+# (docs/27 "Homebrew"): make formula VERSION=0.1.0 CHECKSUMS=checksums.txt
+formula:
+	@test -n "$(filter command line,$(origin VERSION))" || { echo "usage: make formula VERSION=X.Y.Z CHECKSUMS=path/to/checksums.txt"; exit 1; }
+	@test -n "$(CHECKSUMS)" || { echo "usage: make formula VERSION=X.Y.Z CHECKSUMS=path/to/checksums.txt"; exit 1; }
+	@mkdir -p dist
+	go run ./tools/genformula -version $(VERSION) -checksums $(CHECKSUMS) -out dist/sinjal.rb

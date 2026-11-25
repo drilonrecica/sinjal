@@ -60,48 +60,37 @@ Downgrade procedure:
 
 ## Release model
 
-**Manual builds and manual uploads.**
+**The owner decides when; the release workflow does the building and uploading** (decision P0-18, amended 2026-11-25).
 
-- No tag-triggered publishing.
-- No automatic GitHub release publication.
-- No automatic Docker registry publication.
+- The tag `vX.Y.Z` is created, signed and pushed by the owner, by hand. Nothing on `master` publishes.
+- The push of that tag runs `.github/workflows/release.yml`: GoReleaser (`.goreleaser.yaml`) builds the archives, `checksums.txt` and an SBOM per archive and publishes the GitHub release; a second job builds the `Dockerfile` for linux/amd64 and linux/arm64 and pushes it to `ghcr.io/drilonrecica/sinjal` (`X.Y.Z`, `X.Y`, `latest`; a `-rc.N` tag is a pre-release and gets neither `X.Y` nor `latest`).
+- The workflow uses only its own `GITHUB_TOKEN` (`contents: write` for the release, `packages: write` for the image). No repository secret exists.
+- The signature over `checksums.txt` and the Homebrew formula stay with the owner, after the release exists.
 
-A local helper script may perform deterministic build chores, but the owner explicitly decides when and where to upload artifacts. The step-by-step procedure is `27_MANUAL_RELEASES.md`.
+The step-by-step procedure is `27_MANUAL_RELEASES.md`.
 
-## Manual release helper
+## Local release build
 
-Target (M11-03):
-
-```bash
-./scripts/release.sh 0.3.0
-```
-
-Today only the draft `scripts/release.sh.example` exists, and `make release-local` fails with "not implemented until M11".
+`make release-local` runs the same GoReleaser build as the workflow, as a snapshot (`--snapshot --skip=publish`), into `dist/`, and renders the Homebrew formula from it. It needs goreleaser and syft and publishes nothing.
 
 Output:
 
 ```text
 dist/
-  sinjal-linux-amd64
-  sinjal-linux-arm64
+  sinjal_<version>_linux_amd64.tar.gz      # + darwin, arm64
+  sinjal_<version>_<os>_<arch>.tar.gz.sbom.json
   checksums.txt
-  sbom.spdx.json
-  syft-version.txt
-  signatures/
+  metadata.json
+  sinjal.rb                                 # the Homebrew formula
 ```
-
-The script must not publish anything.
 
 ## Official architectures
 
-- linux/amd64
-- linux/arm64
+Binaries: linux and darwin, amd64 and arm64 (`CGO_ENABLED=0`; the SQLite driver is pure Go). Image: linux/amd64 and linux/arm64.
 
 Other builds may work but are not guaranteed in v1.
 
 ## Supply-chain artifacts
-
-Target:
 
 - checksums
 - SBOM
@@ -111,16 +100,16 @@ Do not add runtime complexity for release tooling.
 
 Tooling (decision P0-17):
 
-- checksums: `sha256sum` over the binaries and the SBOM → `checksums.txt`
-- SBOM: `syft scan file:dist/sinjal-linux-amd64 -o spdx-json=dist/sbom.spdx.json` (dev-only tool; the `syft version` output is saved next to the artifacts as `syft-version.txt`)
-- signature: `ssh-keygen -Y sign -n sinjal-release` over `checksums.txt` → `signatures/checksums.txt.sig`
-- signing key: a **dedicated Ed25519 release key**, not a login key; generated and stored privately by the owner; passed to the release script via `SINJAL_RELEASE_KEY`
+- checksums: GoReleaser's `checksums.txt` (SHA-256 over every archive and SBOM)
+- SBOM: one SPDX JSON per archive, made by syft during the GoReleaser build (`sboms:` in `.goreleaser.yaml`); listed in `checksums.txt`
+- signature: `ssh-keygen -Y sign -n sinjal-release` by the owner over the published `checksums.txt`, uploaded to the release as `checksums.txt.sig`; the tag is signed with the same key (`git tag -s` with `gpg.format=ssh`)
+- signing key: a **dedicated Ed25519 release key**, not a login key; generated and stored privately by the owner; never in CI
 - public key: `docs/release-signing/allowed_signers`
 
 Verifying a release:
 
 ```bash
-sha256sum -c checksums.txt
+sha256sum -c --ignore-missing checksums.txt
 ssh-keygen -Y verify -f allowed_signers -I release@sinjal -n sinjal-release \
   -s checksums.txt.sig < checksums.txt
 ```
@@ -129,7 +118,7 @@ No external signing service, transparency log or keyless OIDC flow.
 
 ## Change log
 
-Maintain `CHANGELOG.md` once real releases begin.
+`CHANGELOG.md` (Keep a Changelog). The release workflow refuses a tag whose version has no dated `## [X.Y.Z] - YYYY-MM-DD` section. The GitHub release's own notes are generated from the commits since the previous tag, grouped by conventional-commit type, and link to the CHANGELOG section.
 
 Release notes:
 

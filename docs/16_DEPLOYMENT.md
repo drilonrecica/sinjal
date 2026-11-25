@@ -11,12 +11,11 @@ No Docker Compose stack is required for a single Sinjal instance.
 
 One container. One persistent volume.
 
-Until released images exist, build the image from the repository (`Dockerfile` at its root):
+Every release is pushed to `ghcr.io/drilonrecica/sinjal` (linux/amd64 and linux/arm64; tags `latest`, `X.Y` and `X.Y.Z`) by the release workflow (`27_MANUAL_RELEASES.md`). To build it yourself instead: `docker build -t sinjal .` in a clone (`Dockerfile` at the root).
 
 ```bash
-docker build -t sinjal .
 docker run -d --name sinjal -p 8080:8080 -v sinjal-data:/data \
-  -e SINJAL_BASE_URL=https://sinjal.example.com sinjal
+  -e SINJAL_BASE_URL=https://sinjal.example.com ghcr.io/drilonrecica/sinjal:latest
 docker logs sinjal   # the one-time "Initial setup: …/setup?token=…" link
 ```
 
@@ -36,7 +35,7 @@ Built (`Dockerfile`, pulled forward from M10-07 on 2026-10-15): 18.9 MB. `.docke
 
 Runtime base: `scratch`.
 
-- multi-stage build: static `CGO_ENABLED=0` binary built with `-trimpath -ldflags "-s -w -X main.version=$VERSION"` (`--build-arg VERSION=…`, default `dev`)
+- multi-stage build: static `CGO_ENABLED=0` binary built with `-trimpath -ldflags "-s -w -X main.version=$VERSION"` (`--build-arg VERSION=…`, default `dev`); the build stage runs on `$BUILDPLATFORM` and cross-compiles with `GOOS=$TARGETOS GOARCH=$TARGETARCH`, so a multi-platform `buildx` build needs no emulation
 - CA bundle copied from the pinned build stage, for outbound HTTPS checks and notifications
 - timezone database embedded in the binary (`cmd/sinjal` imports `time/tzdata`), so `SINJAL_TIMEZONE` works without `/usr/share/zoneinfo`
 - no shell, no package manager, no curl; nothing in the base to patch

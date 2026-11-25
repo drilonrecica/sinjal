@@ -1,0 +1,34 @@
+class Sinjal < Formula
+  desc "Self-hosted uptime monitor: one Go binary, one SQLite database"
+  homepage "https://github.com/drilonrecica/sinjal"
+  version "{{.Version}}"
+  license "MIT"
+
+  on_macos do
+    if Hardware::CPU.arm?
+      url "{{.DarwinARM64.URL}}"
+      sha256 "{{.DarwinARM64.SHA256}}"
+    else
+      url "{{.DarwinAMD64.URL}}"
+      sha256 "{{.DarwinAMD64.SHA256}}"
+    end
+  end
+
+  on_linux do
+    if Hardware::CPU.arm?
+      url "{{.LinuxARM64.URL}}"
+      sha256 "{{.LinuxARM64.SHA256}}"
+    else
+      url "{{.LinuxAMD64.URL}}"
+      sha256 "{{.LinuxAMD64.SHA256}}"
+    end
+  end
+
+  def install
+    bin.install "sinjal"
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/sinjal version")
+  end
+end

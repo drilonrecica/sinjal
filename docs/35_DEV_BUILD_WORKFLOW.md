@@ -43,7 +43,8 @@ Built: the `Makefile` has these targets:
 | `bench` | `go test -run='^$' -bench=. -benchmem ./...` |
 | `build` | `CGO_ENABLED=0 go build -trimpath` with `-s -w` and `-X main.version` from `git describe`, output `./sinjal` |
 | `reset-dev-db` | deletes `./.dev-data` |
-| `release-local` | not implemented until M11; fails |
+| `release-local` | `goreleaser check`, a snapshot `goreleaser release --skip=publish` into `dist/` and the Homebrew formula (`17_MIGRATIONS_RELEASES.md` "Local release build"); needs goreleaser and syft |
+| `formula` | `make formula VERSION=X.Y.Z CHECKSUMS=…` renders `dist/sinjal.rb` from a published release's `checksums.txt` |
 
 ## Templ
 

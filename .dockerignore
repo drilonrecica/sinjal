@@ -8,7 +8,9 @@ imp-docs
 docs
 spec
 tests
-scripts
+tools
+dist
+.goreleaser.yaml
 /sinjal
 *.md
 Dockerfile

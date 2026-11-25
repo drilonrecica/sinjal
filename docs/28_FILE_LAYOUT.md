@@ -58,12 +58,15 @@ The tree below is the current layout. Packages marked "planned" arrive with thei
     brand/
     release-signing/  # allowed_signers (17_MIGRATIONS_RELEASES.md)
   spec/             # examples and the consolidated schema; not built
-  scripts/          # release.sh.example until M11
+  tools/
+    genformula/     # renders the Homebrew formula from a release's checksums.txt (27_MANUAL_RELEASES.md)
   tests/
     integration/    # black-box tests against the built binary
     browser/        # chromedp suite, its own Go module (make test-browser)
   .github/
-    workflows/      # check-only CI (27_MANUAL_RELEASES.md)
+    workflows/      # ci.yml, check-only; release.yml on v* tags (27_MANUAL_RELEASES.md)
+  .goreleaser.yaml  # release build (17_MIGRATIONS_RELEASES.md)
+  CHANGELOG.md
 
   Dockerfile        # the scratch image (16_DEPLOYMENT.md "Docker")
   .dockerignore

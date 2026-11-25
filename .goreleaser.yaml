@@ -1,0 +1,88 @@
+# GoReleaser config (docs/17 "Release model", docs/27). CI runs it on a v*
+# tag (.github/workflows/release.yml) and publishes the GitHub release;
+# `make release-local` runs the same build as a snapshot into dist/ and
+# publishes nothing. The Docker image is built by the workflow, not here.
+version: 2
+
+project_name: sinjal
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: sinjal
+    main: ./cmd/sinjal
+    binary: sinjal
+    # modernc.org/sqlite is pure Go, so every target cross-compiles.
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: sinjal
+    formats: [tar.gz]
+    name_template: "sinjal_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+# An SPDX JSON SBOM per archive, made by syft (decision P0-17). They are
+# listed in checksums.txt, so the owner's signature over it covers them.
+sboms:
+  - artifacts: archive
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# Release notes from the commits since the previous tag, grouped by their
+# conventional-commit type. CHANGELOG.md holds the curated notes.
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^chore"
+      - "^test"
+      - "^ci"
+      - "^style"
+      - "^refactor"
+      - "^Merge "
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+      order: 0
+    - title: Fixes
+      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+      order: 1
+    - title: Documentation
+      regexp: '^.*?docs(\([[:word:]]+\))??!?:.+$'
+      order: 2
+    - title: Other
+      order: 999
+
+release:
+  github:
+    owner: drilonrecica
+    name: sinjal
+  # A -rc.N tag becomes a pre-release.
+  prerelease: auto
+  header: |
+    The curated notes for this version are in [CHANGELOG.md](https://github.com/drilonrecica/sinjal/blob/v{{ .Version }}/CHANGELOG.md).
+  footer: |
+    ## Install
+
+    ```sh
+    docker pull ghcr.io/drilonrecica/sinjal:{{ .Version }}
+    brew install drilonrecica/tap/sinjal
+    ```
+
+    Or download `sinjal_{{ .Version }}_<os>_<arch>.tar.gz` below (linux and darwin, amd64 and arm64) and check it against `checksums.txt`. Each archive has an SPDX SBOM next to it.
