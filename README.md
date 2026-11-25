@@ -4,7 +4,7 @@
 
 Sinjal is a small, fast, self-hosted uptime monitor. It is one Go binary with one SQLite database, made for a single technical owner who wants to know when something is down. It does that well, then stays out of the way.
 
-> **Status: pre-release.** Sinjal v1 is in development. There is no tagged release or published image yet. You can build and run it today, with Docker or from source.
+> **Status: pre-1.0.** Sinjal v1 is in development. Before 1.0 a release may change configuration or the database schema; [CHANGELOG.md](CHANGELOG.md) says when.
 
 ![Sinjal's Home in the Stark theme: "Search is down." above a Needs attention box, recent incidents and events, with the monitor list and its beat bars on the left](docs/screenshots/home-stark.png)
 
@@ -27,6 +27,8 @@ Sinjal is a small, fast, self-hosted uptime monitor. It is one Go binary with on
 - **Light.** Built for under 50 MB of RAM when idle, a start in under a second and under 100 KB of compressed JavaScript in the browser.
 - **Honest outages.** A failure is retried before anything is declared down, flapping is recognised, and incidents are durable records, not log lines.
 - **Deliberately narrow.** Sinjal is not Uptime Kuma, Grafana or Prometheus. It watches endpoints, tells you when they break and shows the history. Metrics, tracing and log shipping are out of scope ([non-goals](docs/25_NON_GOALS.md)).
+
+Its sibling [Binnacle](https://github.com/drilonrecica/binnacle) monitors Docker servers from the inside; Sinjal is the standalone uptime monitor that checks endpoints from the outside.
 
 ## Features
 
@@ -58,24 +60,35 @@ Sinjal is a small, fast, self-hosted uptime monitor. It is one Go binary with on
   - works on phones
 - **Security:** passwords (Argon2id), passkeys and TOTP for the admin, read-only viewer accounts, re-authentication before sensitive actions, CSRF protection, a strict Content Security Policy, and an audit log. Secrets are encrypted at rest.
 
-## Quick start
+## Install
 
 ### Docker
 
-The repository's `Dockerfile` builds an 18.9 MB image: one static binary, no shell, running as a non-root user, with its own health check.
+Every release is published to `ghcr.io/drilonrecica/sinjal` for linux/amd64 and linux/arm64, as `latest`, `0.1` and `0.1.0`-style tags. The image is 18.9 MB: one static binary, no shell, running as a non-root user, with its own health check.
 
 ```bash
-git clone https://github.com/drilonrecica/sinjal.git
-cd sinjal
-docker build -t sinjal .
 docker run -d --name sinjal -p 8080:8080 -v sinjal-data:/data \
-  -e SINJAL_BASE_URL=http://localhost:8080 sinjal
+  -e SINJAL_BASE_URL=http://localhost:8080 ghcr.io/drilonrecica/sinjal:latest
 docker logs sinjal
 ```
 
-Use a named volume for `/data`, as above; a host directory must be writable by UID 65532. With Compose: [`docker-compose.yaml`](docker-compose.yaml) (uncomment its `ports`).
+Use a named volume for `/data`, as above; a host directory must be writable by UID 65532. With Compose: [`docker-compose.yaml`](docker-compose.yaml) (uncomment its `ports`). To build the image yourself: `docker build -t sinjal .` in a clone of this repository.
 
 **Coolify:** create a resource from this repository with the **Docker Compose** build pack, set the service's domain and `SINJAL_BASE_URL` to the same `https://…` address, and deploy. The Compose file gives it routing to port 8080, the `/data` volume, the health check and every setting as an editable variable with a sensible default. Details: [deploying with Coolify](docs/16_DEPLOYMENT.md#coolify).
+
+### Binary
+
+Homebrew, on Linux and macOS:
+
+```bash
+brew install drilonrecica/tap/sinjal
+```
+
+Or download `sinjal_<version>_<os>_<arch>.tar.gz` (linux and darwin, amd64 and arm64) from [Releases](https://github.com/drilonrecica/sinjal/releases), check it against `checksums.txt` (`sha256sum -c --ignore-missing checksums.txt`) and put `sinjal` on your `PATH`. Each archive has an SPDX SBOM next to it. Then:
+
+```bash
+SINJAL_DATA_DIR=./data sinjal serve
+```
 
 ### From source
 
@@ -166,6 +179,9 @@ make lint           # gofmt, go vet, staticcheck, templ format and generated-cod
 make test-race      # all tests with the race detector
 make test-browser   # chromedp browser suite (needs Chrome or Chromium)
 make generate       # regenerate templ output after editing .templ files
+make release-local  # snapshot of every release target into dist/ (needs goreleaser and syft)
 ```
+
+Releases are cut by the owner: a signed `vX.Y.Z` tag runs [`release.yml`](.github/workflows/release.yml), which publishes the GitHub release and the image. The procedure is [docs/27](docs/27_MANUAL_RELEASES.md).
 
 The documents in [`docs/`](docs/) are the specification and are normative: when code and docs disagree, the docs win unless the owner amends them. Start with [AGENTS.md](AGENTS.md), [the master spec](docs/00_MASTER_SPEC.md), the [implementation plan](docs/23_IMPLEMENTATION_PLAN.md) and the [acceptance criteria](docs/24_ACCEPTANCE_CRITERIA.md). Progress is logged in [the implementation checklist](docs/IMPLEMENTATION_CHECKLIST.md).
