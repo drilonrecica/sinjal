@@ -124,6 +124,17 @@ func setupURL(s *server) string {
 	return ""
 }
 
+// waitSetupURL waits for the setup link. The server logs it before it
+// serves, but the test reads stdout through a pipe that exec copies on its
+// own goroutine, so under load /readyz can answer before the line arrives.
+func waitSetupURL(s *server) string {
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if link := setupURL(s); link != "" || time.Now().After(deadline) {
+			return link
+		}
+	}
+}
+
 // TestInitialSetup covers the setup token flow end to end: the token is
 // logged once, rotates on restart, guards /setup, and setup closes for good
 // after the admin is created.
@@ -134,12 +145,12 @@ func TestInitialSetup(t *testing.T) {
 	dataDir := filepath.Join(t.TempDir(), "data")
 
 	s := start(t, dataDir)
-	first := setupURL(s)
+	first := waitSetupURL(s)
 	if err := s.stop(); err != nil {
 		t.Fatal(err)
 	}
 	s = start(t, dataDir)
-	link := setupURL(s)
+	link := waitSetupURL(s)
 	if first == "" || link == "" || first == link {
 		t.Fatalf("setup links %q / %q: want one per start, rotated on restart\n%s", first, link, s.logs)
 	}
@@ -303,7 +314,7 @@ var noRedirect = &http.Client{CheckRedirect: func(*http.Request, []*http.Request
 // createAdmin completes initial setup with the logged setup link.
 func createAdmin(t *testing.T, s *server) {
 	t.Helper()
-	link := setupURL(s)
+	link := waitSetupURL(s)
 	u, err := url.Parse(link)
 	if err != nil || link == "" {
 		t.Fatalf("no setup link in the log: %q\n%s", link, s.logs)
