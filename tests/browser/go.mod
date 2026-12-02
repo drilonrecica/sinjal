@@ -2,6 +2,8 @@ module github.com/drilonrecica/sinjal/tests/browser
 
 go 1.27
 
+toolchain go1.27.4
+
 require github.com/chromedp/chromedp v0.21.0
 
 require (
