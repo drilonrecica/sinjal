@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 	"rsc.io/qr"
 
@@ -193,7 +194,7 @@ func (h *SettingsAuth) renderSetup(w http.ResponseWriter, r *http.Request, statu
 	render(w, r, h.log, status, templates.TOTPSetup(pageFor(r, "Set up an authenticator app — Sinjal"), templates.TOTPSetupView{
 		Secret:  groupSecret(en.Secret),
 		URI:     en.URI,
-		QR:      "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG()),
+		QR:      templ.SafeURL("data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())),
 		Pending: en.Pending,
 		Error:   msg,
 	}))

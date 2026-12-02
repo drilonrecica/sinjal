@@ -95,11 +95,12 @@ func passkeyScripts(on bool) []string {
 }
 
 // TOTPSetupView is the TOTP enrolment page. It shows a new secret, so it is
-// only rendered after recent re-authentication. QR is a PNG data URI.
+// only rendered after recent re-authentication. QR is a PNG data URI built by
+// the server, so it is a SafeURL: templ would otherwise sanitize the data: scheme.
 type TOTPSetupView struct {
 	Secret  string // base32, grouped for reading
 	URI     string
-	QR      string
+	QR      templ.SafeURL
 	Pending string
 	Error   string
 }
