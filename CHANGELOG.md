@@ -19,6 +19,10 @@ The first release. Everything below is new.
 - **Running it.** One static binary with an embedded time zone database; one SQLite database with busy retry, numbered migrations and a pre-migration backup (`VACUUM INTO`); configuration from `SINJAL_*` environment variables, unknown ones rejected at startup; `slog` logging as text or JSON; `/healthz` and `/readyz`; `sinjal healthcheck` for the container's health check; a `scratch` Docker image running as a non-root user; a `docker-compose.yaml` ready for Coolify.
 - **Releases.** GoReleaser builds for linux and darwin, amd64 and arm64, with `checksums.txt` and an SPDX SBOM per archive; a release workflow on `v*` tags that publishes the GitHub release and pushes the image to `ghcr.io/drilonrecica/sinjal` for amd64 and arm64; a Homebrew formula generator for `drilonrecica/tap/sinjal`.
 
+### Security
+
+- Built with Go 1.27.4 and `golang.org/x/net` v0.63.0 and `golang.org/x/crypto` v0.59.0, which fix the net/http, HTTP/2, crypto/tls, crypto/x509 and net/textproto vulnerabilities `govulncheck` reported against Go 1.27.1 and the earlier modules.
+
 ## [0.1.0]
 
 Not tagged yet. When `v0.1.0` is cut, the entries under Unreleased move here under `## [0.1.0] - YYYY-MM-DD`; the release workflow refuses the tag until this heading has its date.
