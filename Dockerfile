@@ -7,7 +7,7 @@
 # --platform linux/amd64,linux/arm64` needs no emulation. A plain
 # `docker build` fills TARGETOS/TARGETARCH with the host's values.
 
-ARG GO_VERSION=1.27
+ARG GO_VERSION=1.27.4
 
 FROM --platform=$BUILDPLATFORM golang:${GO_VERSION} AS build
 WORKDIR /src
